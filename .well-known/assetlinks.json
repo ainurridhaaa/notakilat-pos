@@ -1,1 +1,8 @@
-
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.ainurridhaaa.notakilat",
+        "sha256_cert_fingerprints": ["AD:BE:CE:C9:A9:12:2B:EA:6A:C8:B2:AE:B0:61:E1:6B:8E:71:32:8A:55:3C:C2:93:5B:18:4A:65:14:EE:AC:07"]
+      }
+    }]
