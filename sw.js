@@ -1,4 +1,4 @@
-const CACHE_NAME = 'notakilat-v2.2-cache-v1';
+const CACHE_NAME = 'notakilat-v2.4-cache-v1';
 const STATIC_ASSETS = [
   './',
   './index.html',

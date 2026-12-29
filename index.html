@@ -15,7 +15,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <title>NotaKilat v2.2 — Kasir Cloud, Auth Gate, Auto BT & Voice AI</title>
+  <title>NotaKilat v2.4 — Kasir Cloud, 1-Tap BT Print & Voice AI</title>
   <style>
     :root {
       --bg-outer: #dfeae7;
@@ -1397,7 +1397,7 @@
           <div class="brand-info">
             <div class="brand-title-row">
               <h1 id="headerStoreName">Es Teler Bokape 171</h1>
-              <span class="badge-ver">v2.2</span>
+              <span class="badge-ver">v2.4</span>
             </div>
             <div class="brand-sub">
               <span class="sync-dot local" id="syncDot"></span>
@@ -3401,7 +3401,7 @@ ${JSON.stringify(catalog)}
 Pesanan Suara:
 "${text}"`;
 
-      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
       let lastErr = '';
       for (const model of models) {
         try {
@@ -3410,7 +3410,7 @@ Pesanan Suara:
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+              generationConfig: { responseMimeType: 'application/json' }
             })
           });
           if (!res.ok) {
@@ -3920,7 +3920,7 @@ Pesanan Suara:
         if (cfg.showWatermark) {
           ctx.font = '14px monospace';
           ctx.fillStyle = '#555555';
-          ctx.fillText('Dicetak via NotaKilat v2.2', W / 2, y);
+          ctx.fillText('Dicetak via NotaKilat v2.4', W / 2, y);
         }
         if (onReady) onReady(canvas.toDataURL('image/png'));
       };
@@ -4084,7 +4084,7 @@ Pesanan Suara:
       }
     }
 
-    async function tryAutoReconnectBt() {
+    async function tryAutoReconnectBt() { if (btCharacteristic) return true;
       if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return;
       try {
         const saved = JSON.parse(localStorage.getItem(LAST_BT_KEY) || 'null');
@@ -4100,16 +4100,20 @@ Pesanan Suara:
       } catch (e) {}
     }
 
-    async function connectBluetoothPrinter() {
-      if (!navigator.bluetooth) return showToast('Web Bluetooth tidak tersedia di browser ini');
+    async function connectBluetoothPrinter(silentCancel = false) {
+      if (!navigator.bluetooth) {
+        showToast('Web Bluetooth tidak tersedia di browser ini');
+        return false;
+      }
       try {
         const device = await navigator.bluetooth.requestDevice({
           acceptAllDevices: true,
           optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb']
         });
-        await reconnectBtDevice(device, false);
+        return await reconnectBtDevice(device, false);
       } catch (e) {
-        showToast('Koneksi printer dibatalkan');
+        if (!silentCancel) showToast('Koneksi printer dibatalkan');
+        return false;
       }
     }
 
@@ -4135,7 +4139,15 @@ Pesanan Suara:
     }
 
     async function printToBluetooth() {
-      if (!btCharacteristic) return showToast('Hubungkan printer via tombol BT di header dulu');
+      if (!btCharacteristic) {
+        showToast('Mencoba menghubungkan printer terakhir...');
+        await tryAutoReconnectBt();
+      }
+      if (!btCharacteristic) {
+        showToast('Pilih printer Bluetooth untuk langsung mencetak');
+        const connected = await connectBluetoothPrinter(false);
+        if (!connected || !btCharacteristic) return;
+      }
       if (!activeReceiptTx) return;
       const tx = activeReceiptTx, cfg = state.store;
       const is80 = Number(cfg.paperWidth) === 80;
@@ -4211,7 +4223,7 @@ Pesanan Suara:
 
         await writeBtChunked(encoder.encode(eqLine), 60, 15);
         await writeBtChunked(new Uint8Array([0x1B, 0x61, 0x01]), 10, 15);
-        const footerLines = (cfg.footer || 'Terima kasih!') + '\n' + (cfg.showWatermark ? 'Dicetak via NotaKilat v2.2\n' : '') + '\n\n';
+        const footerLines = (cfg.footer || 'Terima kasih!') + '\n' + (cfg.showWatermark ? 'Dicetak via NotaKilat v2.4\n' : '') + '\n\n';
         await writeBtChunked(encoder.encode(footerLines), 60, 18);
         await writeBtChunked(new Uint8Array([0x1B, 0x32]), 10, 15);
 
