@@ -1,4 +1,4 @@
-const CACHE_NAME = 'notakilat-v2.0-cache-v1';
+const CACHE_NAME = 'notakilat-v2.2-cache-v1';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -28,12 +28,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-
   const url = new URL(req.url);
-  // Abaikan request API eksternal (Firebase, Gemini API) agar tidak ter-cache sembarangan
   if (url.origin !== self.location.origin) return;
-
-  // Network-first: ambil versi terbaru jika online, fallback ke cache saat offline
   event.respondWith(
     fetch(req)
       .then((res) => {

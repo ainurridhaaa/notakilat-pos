@@ -1,7 +1,7 @@
 {
-  "name": "NotaKilat — Kasir AI & Rekap Penjualan",
+  "name": "NotaKilat — Kasir AI & Cloud Sync",
   "short_name": "NotaKilat",
-  "description": "Aplikasi kasir modern dengan Voice Note AI, cetak struk Thermal Bluetooth, tema otomatis dari logo, dan sinkronisasi cloud Firebase.",
+  "description": "NotaKilat v2.2 — Kasir Cloud Firebase dengan Gerbang Login Wajib, Voice AI, Auto-Reconnect Bluetooth, Logo Header/Struk terpisah, dan struk rata kiri-kanan.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -10,8 +10,12 @@
   <meta name="description" content="NotaKilat v2.0 — Aplikasi kasir modern, Voice Note AI, cetak Thermal Bluetooth, dan sinkronisasi Firebase." />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon-192.png" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>NotaKilat v2.0 — Kasir Cloud, AI Voice Note & Rekap Shift</title>
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+  <!-- Firebase v10 Compat SDK (Auth & Firestore Realtime Sync) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <title>NotaKilat v2.2 — Kasir Cloud, Auth Gate, Auto BT & Voice AI</title>
   <style>
     :root {
       --bg-outer: #dfeae7;
@@ -1279,9 +1283,107 @@
         padding: 3mm;
       }
     }
+
+    /* SPLASH SCREEN */
+    .splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: var(--header-grad);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    .splash-screen.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-logo {
+      width: 92px;
+      height: 92px;
+      border-radius: 26px;
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .splash-logo img { width: 100%; height: 100%; object-fit: cover; }
+
+    /* MANDATORY FULL-SCREEN AUTH GATE */
+    .auth-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: var(--header-grad);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    .auth-gate.hidden { display: none !important; }
+    .auth-gate-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--bg-card);
+      color: var(--text-main);
+      border-radius: 26px;
+      padding: 26px 20px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.34);
+      text-align: center;
+    }
+    .auth-gate-logo {
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      overflow: hidden;
+      margin: 0 auto 10px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16);
+      border: 2px solid var(--border);
+    }
+    .auth-gate-logo img { width: 100%; height: 100%; object-fit: cover; }
+    body.auth-locked .app-shell { visibility: hidden; height: 100vh; overflow: hidden; }
   </style>
 </head>
-<body>
+<body class="auth-locked">
+  <!-- SPLASH SCREEN -->
+  <div id="splashOverlay" class="splash-screen">
+    <div class="splash-logo"><img id="splashLogoImg" alt="NotaKilat" /></div>
+    <div style="font-size:20px;font-weight:900;letter-spacing:-0.02em;">NotaKilat</div>
+    <div style="font-size:12px;opacity:0.88;">Kasir Pintar • Cloud Realtime • Voice AI</div>
+  </div>
+
+  <!-- FULL-SCREEN MANDATORY AUTH GATE -->
+  <div id="authGateOverlay" class="auth-gate">
+    <div class="auth-gate-card">
+      <div class="auth-gate-logo"><img id="gateLogoImg" alt="NotaKilat" /></div>
+      <h2 style="font-size:19px;font-weight:900;margin-bottom:2px;" id="gateStoreName">NotaKilat POS</h2>
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">Masuk dengan akun Owner atau Kasir untuk membuka aplikasi.</p>
+
+      <div style="text-align:left;margin-bottom:10px;">
+        <label style="font-size:11px;font-weight:800;color:var(--text-muted);display:block;margin-bottom:4px;">Email</label>
+        <input type="email" id="gateEmailInput" placeholder="email@gmail.com" autocomplete="email" style="margin-bottom:8px;" />
+        <label style="font-size:11px;font-weight:800;color:var(--text-muted);display:block;margin-bottom:4px;">Password</label>
+        <input type="password" id="gatePassInput" placeholder="Password akun Firebase" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitGateLogin()" />
+      </div>
+
+      <div id="gateErrorBox" class="hidden" style="background:var(--danger-soft);color:var(--danger);font-size:11.5px;font-weight:700;padding:8px 10px;border-radius:10px;margin-bottom:10px;text-align:left;"></div>
+
+      <button type="button" class="btn btn-full" id="gateLoginBtn" style="padding:12px;font-size:13.5px;margin-bottom:10px;" onclick="submitGateLogin()">
+        Masuk ke NotaKilat
+      </button>
+
+      <button type="button" class="btn btn-outline btn-full" style="font-size:11.5px;padding:8px;" onclick="enterOfflinePreviewMode()">
+        Gunakan Mode Lokal (Jika Tanpa Internet)
+      </button>
+    </div>
+  </div>
+
 
   <div id="toast" class="toast">Notifikasi</div>
   <div id="printArea" class="hidden"></div>
@@ -1295,7 +1397,7 @@
           <div class="brand-info">
             <div class="brand-title-row">
               <h1 id="headerStoreName">Es Teler Bokape 171</h1>
-              <span class="badge-ver">v2.0</span>
+              <span class="badge-ver">v2.2</span>
             </div>
             <div class="brand-sub">
               <span class="sync-dot local" id="syncDot"></span>
@@ -1773,11 +1875,25 @@
       <div id="stab-receipt">
         <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px;">
           <div class="img-upload-row" style="margin-bottom:2px;">
-            <div class="img-thumb-preview" id="storeLogoPreview">ET</div>
+            <div class="img-thumb-preview" id="headerLogoPreview">NK</div>
             <div style="flex:1;">
-              <div style="font-size:11.5px;font-weight:800;margin-bottom:4px;">Logo Usaha (Sekaligus Tema Otomatis)</div>
+              <div style="font-size:11.5px;font-weight:800;margin-bottom:3px;">1. Logo Header Aplikasi (Berwarna)</div>
+              <div style="font-size:10px;color:var(--text-muted);margin-bottom:4px;">Tampil di header & splash, serta dipakai ekstrak warna tema otomatis.</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="chip" onclick="document.getElementById('storeLogoFile').click()">Unggah Logo</button>
+                <button type="button" class="chip" onclick="document.getElementById('headerLogoFile').click()">Unggah Berwarna</button>
+                <button type="button" class="chip hidden" id="clearHeaderLogoBtn" onclick="clearHeaderLogo()">Reset Default</button>
+                <input type="file" id="headerLogoFile" accept="image/*" class="hidden" onchange="handleHeaderLogoUpload(event)" />
+              </div>
+            </div>
+          </div>
+
+          <div class="img-upload-row" style="margin-bottom:2px;">
+            <div class="img-thumb-preview" id="storeLogoPreview">BT</div>
+            <div style="flex:1;">
+              <div style="font-size:11.5px;font-weight:800;margin-bottom:3px;">2. Logo Khusus Struk / Nota (Hitam-Putih)</div>
+              <div style="font-size:10px;color:var(--text-muted);margin-bottom:4px;">Khusus cetak thermal agar lebih tajam tanpa mengganggu logo header.</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="chip" onclick="document.getElementById('storeLogoFile').click()">Unggah Logo Struk</button>
                 <button type="button" class="chip" onclick="applyDemoBokapeLogo()">Demo Bokape 171</button>
                 <button type="button" class="chip hidden" id="clearStoreLogoBtn" onclick="clearStoreLogo()">Hapus</button>
                 <input type="file" id="storeLogoFile" accept="image/*" class="hidden" onchange="handleStoreLogoUpload(event)" />
@@ -1891,15 +2007,26 @@
             API Key disimpan <strong>hanya di HP ini</strong> (tidak ikut ke repo GitHub publik). Tanpa API key, Voice AI tetap jalan memakai Speech ID / Smart Parser lokal.
           </p>
           <input type="password" id="setGeminiKeyInput" placeholder="Tempel Gemini API Key (AIza...)" style="margin-bottom:8px;" />
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn-danger" onclick="clearGeminiKey()">Hapus Key</button>
-            <button type="button" class="btn btn-full" onclick="saveGeminiKey()">Simpan API Key</button>
+          <div id="geminiTestResult" class="hidden" style="font-size:11px;font-weight:700;padding:7px 9px;border-radius:9px;margin-bottom:8px;"></div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-danger" onclick="clearGeminiKey()">Hapus</button>
+            <button type="button" class="btn btn-soft" onclick="testGeminiKey()">Tes Key</button>
+            <button type="button" class="btn btn-full" onclick="saveGeminiKey()">Simpan Key</button>
           </div>
         </div>
       </div>
 
       <!-- SUB-TAB 3: FIREBASE & TIM -->
       <div id="stab-cloud" class="hidden">
+        <div class="card" style="padding:12px;margin-bottom:10px;background:var(--primary-soft);border-color:var(--primary);">
+          <div style="font-size:12px;font-weight:800;color:var(--primary);margin-bottom:4px;">Sinkronisasi Cloud Firestore</div>
+          <div style="font-size:11px;color:var(--text-main);margin-bottom:8px;" id="settingsCloudSyncInfo">Status: Memeriksa koneksi Firebase...</div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-full" onclick="pushAllLocalToCloud()">⬆️ Upload Lokal → Cloud</button>
+            <button type="button" class="btn btn-outline" onclick="pullAllCloudNow()">↻ Tarik</button>
+          </div>
+        </div>
+
         <div class="card" style="padding:12px;margin-bottom:10px;">
           <div style="font-size:12px;font-weight:800;margin-bottom:4px;">Daftar Akses Email (Owner vs Kasir)</div>
           <p style="font-size:11px;color:var(--text-muted);margin-bottom:8px;">
@@ -1979,14 +2106,30 @@
         </div>
       </div>
 
-      <div style="margin-bottom:8px;">
-        <label style="font-size:11px;font-weight:700;color:var(--text-muted);">Ganti / Masuk dengan Email:</label>
-        <input type="email" id="loginEmailInput" placeholder="email@gmail.com" style="margin-top:4px;margin-bottom:6px;" />
-        <input type="password" id="loginPassInput" placeholder="Password (demo: owner123 / kasir123)" />
+      <div id="cloudLoginStatusBanner" style="font-size:11px;padding:8px 10px;border-radius:10px;background:var(--accent-soft);color:#1e293b;margin-bottom:9px;font-weight:700;">
+        Status Cloud: Menunggu login Email/Password Firebase
       </div>
-      <button type="button" class="btn btn-full" style="margin-bottom:10px;" onclick="submitEmailLogin()">Masuk</button>
 
-      <div style="font-size:10.5px;font-weight:800;color:var(--text-muted);margin-bottom:5px;">Akun Demo Cepat (Mode Lokal):</div>
+      <div style="margin-bottom:8px;">
+        <label style="font-size:11px;font-weight:700;color:var(--text-muted);">Login Akun Firebase (Email & Password):</label>
+        <input type="email" id="loginEmailInput" placeholder="email@gmail.com" style="margin-top:4px;margin-bottom:6px;" />
+        <input type="password" id="loginPassInput" placeholder="Password Firebase Anda" />
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <button type="button" class="btn btn-full" id="btnCloudLogin" onclick="submitEmailLogin()">Masuk Cloud</button>
+        <button type="button" class="btn btn-danger hidden" id="btnCloudLogout" onclick="logoutCloud()">Keluar</button>
+      </div>
+
+      <div id="ownerSyncToolsWrap" class="hidden" style="margin-bottom:8px;">
+        <button type="button" class="btn btn-soft btn-full" onclick="pushAllLocalToCloud()" style="font-size:11.5px;padding:8px;">
+          ⬆️ Upload Data HP Ini ke Server Cloud
+        </button>
+        <div style="font-size:10px;color:var(--text-muted);margin-top:3px;text-align:center;">
+          Pakai tombol ini 1× dari HP Owner agar menu, foto & logo lama langsung pindah ke Firestore.
+        </div>
+      </div>
+
+      <div style="font-size:10.5px;font-weight:800;color:var(--text-muted);margin-bottom:5px;">Ganti Mode Preview Lokal (Jika Offline):</div>
       <div id="quickLoginAccounts"></div>
     </div>
   </div>
@@ -2084,6 +2227,7 @@
         phone: '0812-3456-7890',
         headerNote: 'Segar, Creamy & Melimpah!',
         footer: 'Terima kasih sudah mampir!',
+        headerLogo: DEFAULT_APP_LOGO,
         logo: DEFAULT_APP_LOGO,
         paperWidth: 58,
         showLogo: true,
@@ -2201,6 +2345,7 @@
           phone: String(rawStore.phone ?? DEFAULT_STATE.store.phone),
           headerNote: String(rawStore.headerNote ?? ''),
           footer: String(rawStore.footer ?? DEFAULT_STATE.store.footer),
+          headerLogo: typeof rawStore.headerLogo === 'string' ? rawStore.headerLogo : (typeof rawStore.logo === 'string' ? rawStore.logo : DEFAULT_APP_LOGO),
           logo: typeof rawStore.logo === 'string' ? rawStore.logo : '',
           paperWidth: Number(rawStore.paperWidth) === 80 ? 80 : 58,
           showLogo: rawStore.showLogo !== false,
@@ -2240,6 +2385,7 @@
     let activeReceiptDataUrl = '';
     let btCharacteristic = null;
     let tempStoreLogo = '';
+    let tempHeaderLogo = '';
 
     let activeVariantProd = null;
     let activeVariantList = [];
@@ -2290,6 +2436,7 @@
         action
       });
       if (state.auditLogs.length > 80) state.auditLogs = state.auditLogs.slice(0, 80);
+      syncAuditToCloud(action);
     }
 
     // ==========================================
@@ -2488,11 +2635,12 @@
 
     function setTheme(name) {
       applyTheme(name);
+      syncStoreToCloud();
       showToast('Tema tampilan diperbarui');
     }
 
     function extractAndApplyLogoTheme(notify = false) {
-      const logoSrc = tempStoreLogo || state.store.logo;
+      const logoSrc = tempHeaderLogo || state.store.headerLogo || state.store.logo;
       if (!logoSrc) {
         if (notify) showToast('Unggah logo usaha dulu untuk ekstrak warna otomatis');
         return;
@@ -2511,6 +2659,7 @@
     function applyDemoBokapeLogo() {
       tempStoreLogo = makeBokapeDemoLogo();
       state.store.logo = tempStoreLogo;
+      refreshHeaderLogoThumb();
       refreshStoreLogoThumb();
       updateLiveReceiptPreview();
       extractAndApplyLogoTheme(true);
@@ -2549,6 +2698,7 @@
         txt.textContent = 'Mode Lokal (Siap Firebase)';
       }
 
+      updateCloudBadgeUI();
       const engineBadge = document.getElementById('voiceEngineBadge');
       if (engineBadge) {
         engineBadge.textContent = getGeminiKey()
@@ -2584,13 +2734,24 @@
       showToast(`Masuk sebagai ${member.name} (${member.role === 'owner' ? 'Owner' : 'Kasir'})`);
     }
 
-    function submitEmailLogin() {
+    async function submitEmailLogin() {
       const email = document.getElementById('loginEmailInput').value.trim().toLowerCase();
+      const password = document.getElementById('loginPassInput').value;
       if (!email) return showToast('Masukkan email terlebih dahulu');
-      const member = state.team.find(m => m.email.toLowerCase() === email);
-      if (!member) {
-        return showToast('Email belum terdaftar di daftar Tim (hubungi Owner)');
+      if (fbReady && fbAuth) {
+        if (!password) return showToast('Masukkan password Firebase Anda');
+        try {
+          showToast('Memverifikasi akun ke Firebase...');
+          await fbAuth.signInWithEmailAndPassword(email, password);
+          closeLayer('accountOverlay');
+          showToast('Berhasil login Cloud! Data tersinkron.');
+        } catch (err) {
+          showToast('Login gagal: ' + (err.code === 'auth/invalid-credential' ? 'Email atau password salah' : (err.message || 'cek koneksi')));
+        }
+        return;
       }
+      const member = state.team.find(m => m.email.toLowerCase() === email);
+      if (!member) return showToast('Email belum terdaftar di daftar Tim');
       quickSwitchUser(member.email);
     }
 
@@ -2691,6 +2852,7 @@ service cloud.firestore {
       if (!name || !email || !email.includes('@')) return showToast('Isi nama dan email valid');
       if (state.team.some(m => m.email.toLowerCase() === email)) return showToast('Email sudah ada di daftar');
       state.team.push({ name, email, role });
+      if (fbDb && fbUser && isOwner()) { fbDb.collection('team').doc(email).set({ name, role }).catch(()=>{}); }
       addAuditLog(`Menambah akun ${role}: ${name} (${email})`);
       saveState();
       document.getElementById('newMemberName').value = '';
@@ -2704,6 +2866,7 @@ service cloud.firestore {
       if (!target) return;
       if (target.email === state.currentUser.email) return showToast('Tidak bisa menghapus akun yang sedang login');
       state.team.splice(idx, 1);
+      if (fbDb && fbUser && isOwner()) { fbDb.collection('team').doc(target.email.toLowerCase()).delete().catch(()=>{}); }
       addAuditLog(`Menghapus akses: ${target.name} (${target.email})`);
       saveState();
       renderTeamMembers();
@@ -3123,7 +3286,7 @@ service cloud.firestore {
       const wordMap = {
         'satu': 1, 'se': 1, 'siji': 1, 'dua': 2, 'tiga': 3, 'empat': 4, 'lima': 5,
         'enam': 6, 'tujuh': 7, 'delapan': 8, 'sembilan': 9, 'sepuluh': 10,
-        'sebelas': 11, 'duabelas': 12, 'belas': 10, 'selusin': 12
+        'sebelas': 11, 'duabelas': 12, 'selusin': 12
       };
       const digit = str.match(/\b(\d+)\b/);
       if (digit) return Math.max(1, Number(digit[1]));
@@ -3134,6 +3297,40 @@ service cloud.firestore {
       return 1;
     }
 
+    function splitOrderWithoutCommas(text) {
+      const byDelim = text.split(/,|;|\+|\bdan\b|\bsama\b/i).map(s => s.trim()).filter(Boolean);
+      const chunks = [];
+      const qtyTokenRe = /\b(\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh)\b/gi;
+
+      byDelim.forEach(part => {
+        const matches = [...part.matchAll(qtyTokenRe)];
+        if (matches.length <= 1) {
+          chunks.push(part);
+          return;
+        }
+        const startsWithQty = matches[0].index === 0;
+        if (startsWithQty) {
+          for (let i = 0; i < matches.length; i++) {
+            const start = matches[i].index;
+            const end = (i + 1 < matches.length) ? matches[i + 1].index : part.length;
+            const seg = part.slice(start, end).trim();
+            if (seg) chunks.push(seg);
+          }
+        } else {
+          let cursor = 0;
+          for (let i = 0; i < matches.length; i++) {
+            const end = matches[i].index + matches[i][0].length;
+            const seg = part.slice(cursor, end).trim();
+            if (seg) chunks.push(seg);
+            cursor = end;
+          }
+          const tail = part.slice(cursor).trim();
+          if (tail) chunks.push(tail);
+        }
+      });
+      return chunks.filter(Boolean);
+    }
+
     function smartMatchSegmentToCatalog(segment) {
       const clean = segment.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
       if (!clean) return null;
@@ -3141,9 +3338,11 @@ service cloud.firestore {
       const textNoQty = clean
         .replace(/\b(\d+|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|pcs|porsi|cup|buah|gelas|bungkus)\b/g, ' ')
         .replace(/\s+/g, ' ').trim();
+      if (!textNoQty) return null;
 
       let best = null;
       let bestScore = 0;
+      const queryWords = textNoQty.split(' ').filter(w => w.length > 1);
 
       state.products.forEach(p => {
         const pName = p.name.toLowerCase();
@@ -3153,14 +3352,17 @@ service cloud.firestore {
           : [{ variant: null, label: pName }];
 
         candidates.forEach(c => {
-          const words = textNoQty.split(' ').filter(w => w.length > 1);
           let score = 0;
-          words.forEach(w => {
-            if (c.label.includes(w)) score += w.length + 2;
+          const vName = c.variant ? c.variant.label.toLowerCase() : '';
+          queryWords.forEach(w => {
+            if (w === 'es') { if (c.label.includes('es')) score += 1; return; }
+            if (pName.includes(w)) score += w.length + 3;
+            if (vName && vName.includes(w)) score += w.length + 5;
           });
-          if (c.variant && textNoQty.includes(c.variant.label.toLowerCase())) score += 8;
-          if (textNoQty.includes(pName)) score += 6;
-          if (c.label === textNoQty) score += 15;
+          if (textNoQty.includes(pName) || pName.includes(textNoQty)) score += 8;
+          if (vName && textNoQty.includes(vName)) score += 10;
+          if (vName && !textNoQty.includes(vName) && vName !== 'original' && vName !== 'regular') score -= 2;
+
           if (score > bestScore) {
             bestScore = score;
             best = {
@@ -3169,7 +3371,7 @@ service cloud.firestore {
               extra: c.variant ? c.variant.extra : 0,
               qty,
               raw: segment.trim(),
-              confident: score >= 6
+              confident: score >= 8
             };
           }
         });
@@ -3178,58 +3380,110 @@ service cloud.firestore {
       return bestScore >= 4 ? best : { prod: null, variantLabel: '', extra: 0, qty, raw: segment.trim(), confident: false };
     }
 
+    async function callGeminiOrderParser(apiKey, text) {
+      const catalog = state.products.map(p => ({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        variants: parseVariants(p.variants).map(v => v.label)
+      }));
+      const prompt = `Kamu adalah AI kasir Indonesia yang sangat paham singkatan, nama pendek, dan salah dengar suara (STT).
+Cocokkan SEMUA pesanan dalam kalimat berikut ke katalog toko di bawah ini (kalimat bisa TANPA tanda koma).
+Aturan:
+- Jika pelanggan menyebut nama pendek (contoh: "es teler" -> "Es Teler Bokape", "pisang ijo" -> "Pisang ijo"), cocokkan ke produk paling relevan.
+- Jika varian tidak disebut, pilih "Original"/"Regular" jika ada atau "".
+- Pastikan SEMUA item dalam kalimat masuk ke array.
+- Kembalikan HANYA JSON array: [{"productId":number,"variant":string,"qty":number,"raw":string}]
+
+Katalog Toko:
+${JSON.stringify(catalog)}
+
+Pesanan Suara:
+"${text}"`;
+
+      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      let lastErr = '';
+      for (const model of models) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+            })
+          });
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            lastErr = errBody.error?.message || `HTTP ${res.status}`;
+            continue;
+          }
+          const json = await res.json();
+          const rawJson = json.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+          return { ok: true, model, items: JSON.parse(rawJson) };
+        } catch (e) {
+          lastErr = e.message || 'Gagal menghubungi server AI';
+        }
+      }
+      return { ok: false, error: lastErr || 'API Key ditolak' };
+    }
+
+    async function testGeminiKey() {
+      const box = document.getElementById('geminiTestResult');
+      const key = document.getElementById('setGeminiKeyInput').value.trim() || getGeminiKey();
+      if (!key) return showToast('Masukkan API Key Gemini dulu');
+      box.classList.remove('hidden');
+      box.style.background = 'var(--accent-soft)';
+      box.style.color = '#1e293b';
+      box.textContent = 'Menguji koneksi ke Gemini AI...';
+      const result = await callGeminiOrderParser(key, 'tes 1');
+      if (result.ok) {
+        box.style.background = 'var(--success-soft)';
+        box.style.color = 'var(--success)';
+        box.textContent = `Berhasil terhubung! Model aktif: ${result.model}`;
+      } else {
+        box.style.background = 'var(--danger-soft)';
+        box.style.color = 'var(--danger)';
+        box.textContent = `Gagal: ${result.error}. Pastikan key dari aistudio.google.com (umumnya berawalan AIza...).`;
+      }
+    }
+
     async function parseVoiceTranscript() {
       const text = document.getElementById('voiceTranscriptInput').value.trim();
       if (!text) return showToast('Sebutkan atau ketik pesanan dulu');
+      const statusEl = document.getElementById('voiceStatusLabel');
 
       const apiKey = getGeminiKey();
       if (apiKey) {
-        try {
-          document.getElementById('voiceStatusLabel').textContent = 'AI Gemini sedang mencocokkan menu...';
-          const catalog = state.products.map(p => ({
-            id: p.id, name: p.name, variants: parseVariants(p.variants).map(v => v.label)
-          }));
-          const prompt = `Cocokkan pesanan suara berikut ke katalog toko. Kembalikan HANYA JSON array [{"productId":number,"variant":string,"qty":number}].
-Katalog: ${JSON.stringify(catalog)}
-Pesanan: "${text}"`;
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json' } })
+        statusEl.textContent = 'AI Gemini sedang menganalisa semua menu...';
+        const aiRes = await callGeminiOrderParser(apiKey, text);
+        if (aiRes.ok && Array.isArray(aiRes.items) && aiRes.items.length > 0) {
+          voiceDraftItems = aiRes.items.map(item => {
+            const prod = state.products.find(p => p.id === Number(item.productId));
+            if (!prod) return { prod: null, variantLabel: '', extra: 0, qty: Math.max(1, Number(item.qty) || 1), raw: item.raw || 'Item tidak dikenal', confident: false };
+            const variants = parseVariants(prod.variants);
+            const vObj = variants.find(v => v.label.toLowerCase() === String(item.variant || '').toLowerCase());
+            return {
+              prod,
+              variantLabel: vObj ? vObj.label : '',
+              extra: vObj ? vObj.extra : 0,
+              qty: Math.max(1, Number(item.qty) || 1),
+              raw: item.raw || `${prod.name} ${item.variant || ''}`.trim(),
+              confident: true
+            };
           });
-          if (res.ok) {
-            const json = await res.json();
-            const rawJson = json.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-            const parsedArr = JSON.parse(rawJson);
-            if (Array.isArray(parsedArr) && parsedArr.length > 0) {
-              voiceDraftItems = parsedArr.map(item => {
-                const prod = state.products.find(p => p.id === Number(item.productId));
-                if (!prod) return null;
-                const variants = parseVariants(prod.variants);
-                const vObj = variants.find(v => v.label.toLowerCase() === String(item.variant || '').toLowerCase());
-                return {
-                  prod,
-                  variantLabel: vObj ? vObj.label : '',
-                  extra: vObj ? vObj.extra : 0,
-                  qty: Math.max(1, Number(item.qty) || 1),
-                  raw: `${prod.name} ${item.variant || ''}`.trim(),
-                  confident: true
-                };
-              }).filter(Boolean);
-              renderVoiceParsedList();
-              document.getElementById('voiceStatusLabel').textContent = 'Berhasil dibaca Gemini AI!';
-              return;
-            }
-          }
-        } catch (e) {
-          // Fallback ke Smart Parser lokal
+          renderVoiceParsedList();
+          statusEl.textContent = `Berhasil dibaca ${aiRes.model}! (${voiceDraftItems.filter(i=>i.prod).length} item)`;
+          return;
+        } else if (!aiRes.ok) {
+          showToast(`Gemini AI gagal (${aiRes.error}) — memakai Smart Parser lokal`);
         }
       }
 
-      const segments = text.split(/,|dan|\+/i).map(s => s.trim()).filter(Boolean);
+      const segments = splitOrderWithoutCommas(text);
       voiceDraftItems = segments.map(seg => smartMatchSegmentToCatalog(seg)).filter(Boolean);
       renderVoiceParsedList();
-      document.getElementById('voiceStatusLabel').textContent = 'Selesai diproses — silakan cek & lanjut';
+      statusEl.textContent = `Selesai (Parser Lokal: ${voiceDraftItems.filter(i=>i.prod).length}/${segments.length} cocok)`;
     }
 
     function renderVoiceParsedList() {
@@ -3432,6 +3686,7 @@ Pesanan: "${text}"`;
 
       state.transactions.unshift(tx);
       saveState();
+      syncTransactionToCloud(tx);
       cart = [];
       document.getElementById('custNameInput').value = '';
       updateCartBar();
@@ -3665,7 +3920,7 @@ Pesanan: "${text}"`;
         if (cfg.showWatermark) {
           ctx.font = '14px monospace';
           ctx.fillStyle = '#555555';
-          ctx.fillText('Dicetak via NotaKilat v2.0', W / 2, y);
+          ctx.fillText('Dicetak via NotaKilat v2.2', W / 2, y);
         }
         if (onReady) onReady(canvas.toDataURL('image/png'));
       };
@@ -3784,6 +4039,67 @@ Pesanan: "${text}"`;
       }
     }
 
+    const LAST_BT_KEY = 'notakilat_last_bt_printer';
+    let btDevice = null;
+
+    function padLR(left, right, cols) {
+      const l = String(left || '');
+      const r = String(right || '');
+      const spaces = Math.max(1, cols - l.length - r.length);
+      if (l.length + r.length + 1 > cols) {
+        const trimmedL = l.slice(0, Math.max(1, cols - r.length - 1));
+        return trimmedL + ' ' + r;
+      }
+      return l + ' '.repeat(spaces) + r;
+    }
+
+    function attachBtDeviceListeners(device) {
+      btDevice = device;
+      if (device._nkListenerAttached) return;
+      device._nkListenerAttached = true;
+      device.addEventListener('gattserverdisconnected', () => {
+        btCharacteristic = null;
+        const btn = document.getElementById('btBtn');
+        const lbl = document.getElementById('btLabel');
+        if (btn) btn.classList.remove('connected');
+        if (lbl) lbl.textContent = 'BT';
+        setTimeout(() => reconnectBtDevice(device, true), 2500);
+      });
+    }
+
+    async function reconnectBtDevice(device, silent = false) {
+      try {
+        attachBtDeviceListeners(device);
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb');
+        btCharacteristic = await service.getCharacteristic('00002af1-0000-1000-8000-00805f9b34fb');
+        document.getElementById('btBtn').classList.add('connected');
+        document.getElementById('btLabel').textContent = 'OK';
+        try { localStorage.setItem(LAST_BT_KEY, JSON.stringify({ id: device.id, name: device.name || '' })); } catch (e) {}
+        if (!silent) showToast(`Printer "${device.name || 'Thermal'}" terhubung!`);
+        return true;
+      } catch (e) {
+        if (!silent) showToast('Gagal menyambung ke printer terakhir');
+        return false;
+      }
+    }
+
+    async function tryAutoReconnectBt() {
+      if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return;
+      try {
+        const saved = JSON.parse(localStorage.getItem(LAST_BT_KEY) || 'null');
+        const devices = await navigator.bluetooth.getDevices();
+        if (!devices || devices.length === 0) return;
+        const match = saved
+          ? (devices.find(d => d.id === saved.id || (saved.name && d.name === saved.name)) || devices[0])
+          : devices[0];
+        if (match) {
+          const ok = await reconnectBtDevice(match, true);
+          if (ok) showToast(`Auto-terhubung ke printer ${match.name || 'Thermal'}`);
+        }
+      } catch (e) {}
+    }
+
     async function connectBluetoothPrinter() {
       if (!navigator.bluetooth) return showToast('Web Bluetooth tidak tersedia di browser ini');
       try {
@@ -3791,13 +4107,10 @@ Pesanan: "${text}"`;
           acceptAllDevices: true,
           optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb']
         });
-        const server = await device.gatt.connect();
-        const service = await server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb');
-        btCharacteristic = await service.getCharacteristic('00002af1-0000-1000-8000-00805f9b34fb');
-        document.getElementById('btBtn').classList.add('connected');
-        document.getElementById('btLabel').textContent = 'OK';
-        showToast('Printer Thermal Bluetooth terhubung!');
-      } catch (e) { showToast('Koneksi printer dibatalkan'); }
+        await reconnectBtDevice(device, false);
+      } catch (e) {
+        showToast('Koneksi printer dibatalkan');
+      }
     }
 
     function loadImageAsync(src) {
@@ -3827,7 +4140,8 @@ Pesanan: "${text}"`;
       const tx = activeReceiptTx, cfg = state.store;
       const is80 = Number(cfg.paperWidth) === 80;
       const cols = is80 ? 48 : 32;
-      const line = '-'.repeat(cols) + '\n';
+      const eqLine = '='.repeat(cols) + '\n';
+      const dashLine = '-'.repeat(cols) + '\n';
       const logoGapLines = Math.max(0, Math.min(4, Math.round((Number(cfg.logoGap) || 22) / 14)));
       const sectionLines = Math.max(0, Math.min(2, Math.round((Number(cfg.sectionGap) || 26) / 24)));
       const lineSpaceDots = Math.min(60, Math.max(20, Math.round((Number(cfg.lineGap) || 24) * 1.25)));
@@ -3835,56 +4149,73 @@ Pesanan: "${text}"`;
 
       try {
         showToast('Mengirim logo & struk ke printer...');
-        // Init printer & center align + custom line spacing (ESC 3 n)
         await writeBtChunked(new Uint8Array([0x1B, 0x40, 0x1B, 0x33, lineSpaceDots, 0x1B, 0x61, 0x01]), 20, 20);
 
-        // Cetak Logo Bitmap 1-bit Raster (GS v 0) jika aktif
         if (cfg.showLogo && cfg.logo) {
           const img = await loadImageAsync(cfg.logo);
           if (img) {
             const maxPx = Math.min(is80 ? 320 : 232, Math.max(80, Math.round((Number(cfg.logoSize) || 110) * 1.9)));
             const bm = convertLogoToThermalBitmap(img, maxPx, Number(cfg.logoThreshold) || 150);
-            const rasterCmd = buildEscPosRasterCommand(bm);
-            await writeBtChunked(rasterCmd, 60, 25);
-            if (logoGapLines > 0) {
-              await writeBtChunked(encoder.encode('\n'.repeat(logoGapLines)), 20, 15);
-            }
+            await writeBtChunked(buildEscPosRasterCommand(bm), 60, 25);
+            if (logoGapLines > 0) await writeBtChunked(encoder.encode('\n'.repeat(logoGapLines)), 20, 15);
           }
         }
 
-        const headerText = [
-          cfg.name + '\n',
+        await writeBtChunked(new Uint8Array([0x1B, 0x45, 0x01]), 10, 15);
+        await writeBtChunked(encoder.encode((cfg.name || 'TOKO').toUpperCase() + '\n'), 60, 18);
+        await writeBtChunked(new Uint8Array([0x1B, 0x45, 0x00]), 10, 15);
+
+        const subHdr = [
           cfg.headerNote ? cfg.headerNote + '\n' : '',
-          cfg.address + '\n',
-          cfg.phone + '\n',
-          (cfg.showQueue && tx.queueNo) ? '\nANTREAN ' + tx.queueNo + '\n' : '',
-          '\n'.repeat(sectionLines),
-          line
+          cfg.address ? cfg.address + '\n' : '',
+          cfg.phone ? 'Telp/WA: ' + cfg.phone + '\n' : ''
         ].join('');
-        await writeBtChunked(encoder.encode(headerText), 60, 20);
+        await writeBtChunked(encoder.encode(subHdr), 60, 18);
 
-        // Left align body
+        if (cfg.showQueue && tx.queueNo) {
+          await writeBtChunked(new Uint8Array([0x1B, 0x45, 0x01]), 10, 12);
+          await writeBtChunked(encoder.encode('\nANTREAN ' + tx.queueNo + '\n'), 40, 15);
+          await writeBtChunked(new Uint8Array([0x1B, 0x45, 0x00]), 10, 12);
+        }
+
+        await writeBtChunked(encoder.encode('\n'.repeat(Math.max(0, sectionLines - 1)) + eqLine), 60, 18);
+
         await writeBtChunked(new Uint8Array([0x1B, 0x61, 0x00]), 10, 15);
-        const bodyText = [
-          `Nota : ${tx.id}\n`,
-          `Tgl  : ${new Date(tx.timestamp).toLocaleString('id-ID')}\n`,
-          cfg.showMeta ? `Kasir: ${tx.cashierName}\nPlg  : ${tx.customer} (${tx.method})\n` : '',
-          line,
-          ...tx.items.map(i => `${i.name}\n  ${i.qty} x ${formatRp(i.price)} = ${formatRp(i.qty * i.price)}\n`),
-          line,
-          `TOTAL  : ${formatRp(tx.total)}\n`,
-          tx.method === 'Tunai' ? `TUNAI  : ${formatRp(tx.cashPaid)}\nKEMBALI: ${formatRp(tx.change)}\n` : '',
-          line
+        const metaLines = [
+          `No Nota  : ${tx.id}\n`,
+          `Waktu    : ${new Date(tx.timestamp).toLocaleString('id-ID')}\n`,
+          cfg.showMeta ? `Kasir    : ${tx.cashierName || 'Kasir'}\nPelanggan: ${tx.customer} (${tx.method})\n` : '',
+          dashLine
         ].join('');
-        await writeBtChunked(encoder.encode(bodyText), 60, 20);
+        await writeBtChunked(encoder.encode(metaLines), 60, 18);
 
-        // Center footer + reset default line spacing
+        for (const i of tx.items) {
+          await writeBtChunked(new Uint8Array([0x1B, 0x45, 0x01]), 10, 12);
+          await writeBtChunked(encoder.encode(i.name + '\n'), 60, 15);
+          await writeBtChunked(new Uint8Array([0x1B, 0x45, 0x00]), 10, 12);
+          const row = padLR(`${i.qty} x ${formatRp(i.price)}`, formatRp(i.qty * i.price), cols) + '\n';
+          await writeBtChunked(encoder.encode(row), 60, 15);
+        }
+
+        await writeBtChunked(encoder.encode(dashLine), 60, 15);
+        await writeBtChunked(new Uint8Array([0x1B, 0x45, 0x01]), 10, 12);
+        await writeBtChunked(encoder.encode(padLR('TOTAL', formatRp(tx.total), cols) + '\n'), 60, 15);
+        await writeBtChunked(new Uint8Array([0x1B, 0x45, 0x00]), 10, 12);
+
+        if (tx.method === 'Tunai') {
+          const payLines =
+            padLR('Tunai', formatRp(tx.cashPaid), cols) + '\n' +
+            padLR('Kembali', formatRp(tx.change), cols) + '\n';
+          await writeBtChunked(encoder.encode(payLines), 60, 15);
+        }
+
+        await writeBtChunked(encoder.encode(eqLine), 60, 15);
         await writeBtChunked(new Uint8Array([0x1B, 0x61, 0x01]), 10, 15);
-        const footerText = '\n'.repeat(Math.max(0, sectionLines - 1)) + (cfg.footer || 'Terima kasih!') + '\n\n\n';
-        await writeBtChunked(encoder.encode(footerText), 60, 20);
+        const footerLines = (cfg.footer || 'Terima kasih!') + '\n' + (cfg.showWatermark ? 'Dicetak via NotaKilat v2.2\n' : '') + '\n\n';
+        await writeBtChunked(encoder.encode(footerLines), 60, 18);
         await writeBtChunked(new Uint8Array([0x1B, 0x32]), 10, 15);
 
-        showToast('Struk + logo berhasil dicetak ke printer thermal!');
+        showToast('Struk rata kiri-kanan & logo berhasil dicetak!');
       } catch (e) {
         showToast('Gagal mengirim ke printer thermal');
       }
@@ -4011,7 +4342,10 @@ Pesanan: "${text}"`;
         addAuditLog(`Menambah produk: ${name}`);
         showToast('Produk baru ditambahkan');
       }
-      saveState(); resetProdForm(); renderAll();
+      saveState();
+      const savedProd = id ? state.products.find(x => x.id === Number(id)) : state.products[state.products.length - 1];
+      if (savedProd) syncProductToCloud(savedProd);
+      resetProdForm(); renderAll();
     }
 
     function editProduct(id) {
@@ -4058,7 +4392,7 @@ Pesanan: "${text}"`;
       state.products = state.products.filter(x => x.id !== id);
       cart = cart.filter(c => c.id !== id);
       if (p) addAuditLog(`Menghapus produk: ${p.name}`);
-      updateCartBar(); saveState(); renderAll(); showToast('Produk dihapus');
+      deleteProductFromCloud(id); updateCartBar(); saveState(); renderAll(); showToast('Produk dihapus');
     }
 
     // ==========================================
@@ -4273,6 +4607,7 @@ Pesanan: "${text}"`;
         });
       }
       state.transactions = state.transactions.filter(t => !delSet.has(t.id));
+      if (fbDb && fbUser && isOwner()) { delSet.forEach(id => fbDb.collection('transactions').doc(String(id)).delete().catch(()=>{})); }
       addAuditLog(`Menghapus ${pendingDeleteTxIds.length} nota${restore ? ' (stok dikembalikan)' : ''}`);
       pendingDeleteTxIds = []; selectedTxIds.clear();
       saveState(); closeLayer('deleteTxOverlay'); renderAll();
@@ -4324,6 +4659,7 @@ Pesanan: "${text}"`;
     function openSettings() {
       if (!isOwner()) return showToast('Hanya Owner yang dapat membuka Pengaturan');
       const s = state.store;
+      tempHeaderLogo = s.headerLogo || s.logo || DEFAULT_APP_LOGO;
       tempStoreLogo = s.logo || '';
       document.getElementById('setStoreName').value = s.name;
       document.getElementById('setStoreAddress').value = s.address;
@@ -4347,6 +4683,44 @@ Pesanan: "${text}"`;
       openLayer('settingsOverlay');
     }
 
+    function refreshHeaderLogoThumb() {
+      const box = document.getElementById('headerLogoPreview');
+      const clr = document.getElementById('clearHeaderLogoBtn');
+      if (clr) clr.classList.toggle('hidden', !tempHeaderLogo || tempHeaderLogo === DEFAULT_APP_LOGO);
+      if (box) box.innerHTML = `<img src="${tempHeaderLogo || DEFAULT_APP_LOGO}" alt="Header Logo" />`;
+    }
+    function handleHeaderLogoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const ratio = Math.min(1, 220 / img.width);
+          canvas.width = Math.round(img.width * ratio);
+          canvas.height = Math.round(img.height * ratio);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          tempHeaderLogo = canvas.toDataURL('image/png');
+          refreshHeaderLogoThumb();
+          extractLogoPalette(tempHeaderLogo, (palette) => {
+            if (palette) {
+              state.autoPalette = palette;
+              applyTheme('auto');
+              showToast('Logo header diunggah & tema otomatis disesuaikan!');
+            }
+          });
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+    function clearHeaderLogo() {
+      tempHeaderLogo = DEFAULT_APP_LOGO;
+      refreshHeaderLogoThumb();
+      showToast('Logo header direset ke ikon NotaKilat');
+    }
     function refreshStoreLogoThumb() {
       const box = document.getElementById('storeLogoPreview');
       document.getElementById('clearStoreLogoBtn').classList.toggle('hidden', !tempStoreLogo);
@@ -4368,13 +4742,7 @@ Pesanan: "${text}"`;
           tempStoreLogo = canvas.toDataURL('image/png');
           refreshStoreLogoThumb();
           updateLiveReceiptPreview();
-          extractLogoPalette(tempStoreLogo, (palette) => {
-            if (palette) {
-              state.autoPalette = palette;
-              applyTheme('auto');
-              showToast('Logo diunggah & warna tema otomatis diselaraskan!');
-            }
-          });
+          showToast('Logo khusus struk diunggah (logo header tetap terpisah)');
         };
         img.src = ev.target.result;
       };
@@ -4395,6 +4763,7 @@ Pesanan: "${text}"`;
         phone: document.getElementById('setStorePhone').value.trim(),
         headerNote: document.getElementById('setStoreHeaderNote').value.trim(),
         footer: document.getElementById('setStoreFooter').value.trim(),
+        headerLogo: tempHeaderLogo || DEFAULT_APP_LOGO,
         logo: tempStoreLogo,
         paperWidth: Number(document.getElementById('setPaperWidth').value) || 58,
         showLogo: document.getElementById('chkShowLogo').checked,
@@ -4433,6 +4802,7 @@ Pesanan: "${text}"`;
       state.store = getDraftStoreConfig();
       addAuditLog('Memperbarui profil & pengaturan struk');
       saveState();
+      syncStoreToCloud();
       renderAll();
       showToast('Pengaturan struk & toko disimpan!');
     }
@@ -4473,14 +4843,381 @@ Pesanan: "${text}"`;
       updatePosViewControls();
       document.getElementById('headerStoreName').textContent = state.store.name;
       const headerLogo = document.getElementById('headerLogoBox');
-      headerLogo.innerHTML = `<img src="${state.store.logo || DEFAULT_APP_LOGO}" alt="NotaKilat" />`;
+      headerLogo.innerHTML = `<img src="${state.store.headerLogo || state.store.logo || DEFAULT_APP_LOGO}" alt="NotaKilat" />`;
       renderPosCategories();
       renderPosProducts();
       renderManageProducts();
       if (isOwner()) renderReports();
     }
 
+
+    // ==========================================
+    // FIREBASE REALTIME AUTH & FIRESTORE SYNC ENGINE (v2.1)
+    // ==========================================
+    const OWNER_EMAIL_FALLBACK = ['muhainurridha24@gmail.com', 'kakak@notakilat.id'];
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let fbReady = false;
+    let fbUser = null;
+    let fbUnsubs = [];
+
+    function updateCloudBadgeUI() {
+      const dot = document.getElementById('syncDot');
+      const txt = document.getElementById('syncStatusText');
+      const banner = document.getElementById('cloudLoginStatusBanner');
+      const btnLogout = document.getElementById('btnCloudLogout');
+      const ownerTools = document.getElementById('ownerSyncToolsWrap');
+      const setInfo = document.getElementById('settingsCloudSyncInfo');
+
+      if (!fbReady) {
+        if (dot) { dot.classList.add('local'); dot.style.background = '#f87171'; }
+        if (txt) txt.textContent = 'Offline / Mode Lokal';
+        if (banner) banner.textContent = 'SDK Firebase tidak terjangkau (Mode Lokal aktif).';
+        if (btnLogout) btnLogout.classList.add('hidden');
+        if (ownerTools) ownerTools.classList.add('hidden');
+        if (setInfo) setInfo.textContent = 'Offline / SDK Firebase tidak terjangkau.';
+        return;
+      }
+
+      if (fbUser) {
+        if (dot) { dot.classList.remove('local'); dot.style.background = '#86efac'; }
+        if (txt) txt.textContent = 'Online • Tersinkron Cloud';
+        if (banner) banner.textContent = `Terhubung Cloud: ${fbUser.email} (${state.currentUser.role.toUpperCase()})`;
+        if (btnLogout) btnLogout.classList.remove('hidden');
+        if (ownerTools) ownerTools.classList.toggle('hidden', !isOwner());
+        if (setInfo) setInfo.textContent = `Terhubung sebagai ${fbUser.email}. Semua perubahan otomatis tersinkron ke perangkat lain.`;
+      } else {
+        if (dot) { dot.classList.add('local'); dot.style.background = '#fde047'; }
+        if (txt) txt.textContent = 'Belum Login Cloud (Klik Profil)';
+        if (banner) banner.textContent = 'Belum login Firebase. Masukkan Email & Password agar data sinkron ke semua HP & PC.';
+        if (btnLogout) btnLogout.classList.add('hidden');
+        if (ownerTools) ownerTools.classList.add('hidden');
+        if (setInfo) setInfo.textContent = 'Belum login Firebase. Klik ikon Profil di kanan atas untuk login.';
+      }
+    }
+
+    function clearFbListeners() {
+      fbUnsubs.forEach(u => { try { u(); } catch (e) {} });
+      fbUnsubs = [];
+    }
+
+    async function resolveCloudUserRole(email) {
+      const lower = (email || '').toLowerCase();
+      if (OWNER_EMAIL_FALLBACK.includes(lower)) {
+        const localMatch = state.team.find(m => m.email.toLowerCase() === lower);
+        return { email: lower, name: localMatch ? localMatch.name : 'Pemilik', role: 'owner' };
+      }
+      if (fbDb) {
+        try {
+          const doc = await fbDb.collection('team').doc(lower).get();
+          if (doc.exists) {
+            const d = doc.data();
+            return { email: lower, name: d.name || lower.split('@')[0], role: d.role === 'owner' ? 'owner' : 'cashier' };
+          }
+        } catch (e) {}
+      }
+      const localMatch = state.team.find(m => m.email.toLowerCase() === lower);
+      if (localMatch) return { ...localMatch };
+      return { email: lower, name: lower.split('@')[0], role: 'cashier' };
+    }
+
+    function startFirestoreListeners() {
+      if (!fbDb || !fbUser) return;
+      clearFbListeners();
+
+      // 1. Settings / Store profile / Logo / Theme (Realtime)
+      fbUnsubs.push(
+        fbDb.collection('settings').doc('store').onSnapshot(doc => {
+          if (!doc.exists) return;
+          const d = doc.data();
+          if (d.store) state.store = { ...state.store, ...d.store };
+          if (d.theme) state.theme = d.theme;
+          if (d.autoPalette !== undefined) state.autoPalette = d.autoPalette;
+          if (d.queueCounter) state.queueCounter = d.queueCounter;
+          saveState();
+          applyTheme(state.theme);
+          document.getElementById('headerStoreName').textContent = state.store.name;
+          const headerLogo = document.getElementById('headerLogoBox');
+          headerLogo.innerHTML = `<img src="${state.store.headerLogo || state.store.logo || DEFAULT_APP_LOGO}" alt="NotaKilat" />`;
+        }, err => console.warn('Settings sync err:', err))
+      );
+
+      // 2. Products Collection (Realtime incl. compressed photos)
+      fbUnsubs.push(
+        fbDb.collection('products').onSnapshot(snap => {
+          if (snap.empty) return;
+          const cloudProds = [];
+          snap.forEach(doc => cloudProds.push({ id: Number(doc.id) || doc.data().id || Date.now(), ...doc.data() }));
+          cloudProds.sort((a, b) => a.id - b.id);
+          state.products = cloudProds;
+          saveState();
+          renderPosCategories();
+          renderPosProducts();
+          renderManageProducts();
+        }, err => console.warn('Products sync err:', err))
+      );
+
+      // 3. Transactions Collection (Realtime)
+      fbUnsubs.push(
+        fbDb.collection('transactions').orderBy('timestamp', 'desc').limit(400).onSnapshot(snap => {
+          const cloudTxs = [];
+          snap.forEach(doc => cloudTxs.push({ ...doc.data(), id: doc.id }));
+          state.transactions = cloudTxs;
+          saveState();
+          updateRoleUI();
+          renderFavorites();
+          if (isOwner()) renderReports();
+        }, err => console.warn('Tx sync err:', err))
+      );
+
+      // 4. Team Collection
+      fbUnsubs.push(
+        fbDb.collection('team').onSnapshot(snap => {
+          if (snap.empty) return;
+          const list = [];
+          snap.forEach(doc => list.push({ email: doc.id, ...doc.data() }));
+          state.team = list;
+          saveState();
+          renderTeamMembers();
+        }, () => {})
+      );
+
+      // 5. Audit Logs (Owner only)
+      if (isOwner()) {
+        fbUnsubs.push(
+          fbDb.collection('auditLogs').orderBy('time', 'desc').limit(60).onSnapshot(snap => {
+            const logs = [];
+            snap.forEach(doc => logs.push(doc.data()));
+            state.auditLogs = logs;
+            saveState();
+            renderAuditLogs();
+          }, () => {})
+        );
+      }
+    }
+
+    async function syncStoreToCloud() {
+      if (!fbDb || !fbUser || !isOwner()) return;
+      try {
+        await fbDb.collection('settings').doc('store').set({
+          store: state.store,
+          theme: state.theme,
+          autoPalette: state.autoPalette || null,
+          queueCounter: state.queueCounter || { date: todayKey(), seq: 0 },
+          updatedAt: new Date().toISOString(),
+          updatedBy: fbUser.email
+        }, { merge: true });
+      } catch (e) { console.warn('syncStoreToCloud err:', e); }
+    }
+
+    async function syncProductToCloud(prod) {
+      if (!fbDb || !fbUser || !isOwner()) return;
+      try {
+        await fbDb.collection('products').doc(String(prod.id)).set(prod);
+      } catch (e) {
+        showToast('Gagal kirim produk ke cloud (cek ukuran foto/Rules)');
+      }
+    }
+
+    async function deleteProductFromCloud(id) {
+      if (!fbDb || !fbUser || !isOwner()) return;
+      try { await fbDb.collection('products').doc(String(id)).delete(); } catch (e) {}
+    }
+
+    async function syncTransactionToCloud(tx) {
+      if (!fbDb || !fbUser) return;
+      try {
+        await fbDb.collection('transactions').doc(String(tx.id)).set(tx);
+        // Update stok produk di server
+        for (const it of tx.items) {
+          const p = state.products.find(x => x.id === it.id);
+          if (p && !p.unlimitedStock) {
+            await fbDb.collection('products').doc(String(p.id)).update({ stock: p.stock }).catch(() => {});
+          }
+        }
+        await fbDb.collection('settings').doc('store').set({ queueCounter: state.queueCounter }, { merge: true }).catch(() => {});
+      } catch (e) {
+        console.warn('syncTx err:', e);
+      }
+    }
+
+    async function syncAuditToCloud(action) {
+      if (!fbDb || !fbUser || !isOwner()) return;
+      try {
+        await fbDb.collection('auditLogs').add({
+          time: new Date().toISOString(),
+          actor: `${state.currentUser.name} (${fbUser.email})`,
+          action
+        });
+      } catch (e) {}
+    }
+
+    async function pushAllLocalToCloud() {
+      if (!fbDb || !fbUser) return showToast('Login Firebase dulu lewat ikon Profil di kanan atas');
+      if (!isOwner()) return showToast('Hanya akun Owner yang bisa upload data ke server');
+      showToast('Mengupload semua data lokal ke Firestore...');
+      try {
+        // 1. Settings + Logo + Theme
+        await fbDb.collection('settings').doc('store').set({
+          store: state.store,
+          theme: state.theme,
+          autoPalette: state.autoPalette || null,
+          queueCounter: state.queueCounter || { date: todayKey(), seq: 0 },
+          updatedAt: new Date().toISOString(),
+          updatedBy: fbUser.email
+        });
+
+        // 2. Team
+        for (const m of state.team) {
+          await fbDb.collection('team').doc(m.email.toLowerCase()).set({
+            name: m.name,
+            role: m.role
+          });
+        }
+
+        // 3. Products (dengan foto kompres JPEG)
+        for (const p of state.products) {
+          await fbDb.collection('products').doc(String(p.id)).set(p);
+        }
+
+        // 4. Transactions
+        for (const tx of state.transactions) {
+          await fbDb.collection('transactions').doc(String(tx.id)).set(tx);
+        }
+
+        await syncAuditToCloud(`Upload sinkronisasi penuh dari perangkat lokal (${state.products.length} produk, ${state.transactions.length} nota)`);
+        showToast('✅ Berhasil! Semua data sudah masuk server Cloud.');
+      } catch (e) {
+        console.error(e);
+        showToast('Gagal upload: periksa Firestore Rules & ukuran foto.');
+      }
+    }
+
+    async function pullAllCloudNow() {
+      if (!fbDb || !fbUser) return showToast('Login Firebase dulu');
+      showToast('Menarik data terbaru dari server...');
+      startFirestoreListeners();
+    }
+
+
+    function hideSplashScreen() {
+      const sp = document.getElementById('splashOverlay');
+      if (sp) sp.classList.add('hide');
+    }
+
+    function showAuthGate() {
+      document.body.classList.add('auth-locked');
+      const gate = document.getElementById('authGateOverlay');
+      if (gate) gate.classList.remove('hidden');
+      const gl = document.getElementById('gateLogoImg');
+      if (gl) gl.src = state.store.headerLogo || state.store.logo || DEFAULT_APP_LOGO;
+      const gn = document.getElementById('gateStoreName');
+      if (gn) gn.textContent = state.store.name || 'NotaKilat POS';
+    }
+
+    function hideAuthGate() {
+      document.body.classList.remove('auth-locked');
+      const gate = document.getElementById('authGateOverlay');
+      if (gate) gate.classList.add('hidden');
+    }
+
+    async function submitGateLogin() {
+      const email = document.getElementById('gateEmailInput').value.trim().toLowerCase();
+      const pass = document.getElementById('gatePassInput').value;
+      const errBox = document.getElementById('gateErrorBox');
+      const btn = document.getElementById('gateLoginBtn');
+      errBox.classList.add('hidden');
+      if (!email || !pass) {
+        errBox.textContent = 'Isi email dan password terlebih dahulu.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (!fbReady || !fbAuth) {
+        errBox.textContent = 'Firebase belum terhubung. Periksa internet atau gunakan Mode Lokal.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Memverifikasi...';
+      try {
+        await fbAuth.signInWithEmailAndPassword(email, pass);
+        document.getElementById('gatePassInput').value = '';
+        hideAuthGate();
+        showToast('Berhasil masuk!');
+      } catch (err) {
+        errBox.textContent = err.code === 'auth/invalid-credential'
+          ? 'Email atau password salah.'
+          : (err.message || 'Gagal login Firebase.');
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk ke NotaKilat';
+      }
+    }
+
+    function enterOfflinePreviewMode() {
+      hideAuthGate();
+      showToast('Masuk Mode Lokal (Offline Preview)');
+    }
+
+    function initFirebaseEngine() {
+      const cfg = getFirebaseConfig();
+      if (!cfg || typeof firebase === 'undefined' || !firebase.initializeApp) {
+        fbReady = false;
+        updateCloudBadgeUI();
+        return;
+      }
+      try {
+        fbApp = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+        fbDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+        fbReady = true;
+
+        fbAuth.onAuthStateChanged(async (user) => {
+          fbUser = user;
+          hideSplashScreen();
+          if (user) {
+            state.currentUser = await resolveCloudUserRole(user.email);
+            saveState();
+            updateRoleUI();
+            updateCloudBadgeUI();
+            hideAuthGate();
+            startFirestoreListeners();
+            tryAutoReconnectBt();
+          } else {
+            clearFbListeners();
+            updateCloudBadgeUI();
+            showAuthGate();
+          }
+        });
+      } catch (e) {
+        console.warn('Firebase init error:', e);
+        fbReady = false;
+        updateCloudBadgeUI();
+      }
+    }
+
+    async function logoutCloud() {
+      if (fbAuth) {
+        try { await fbAuth.signOut(); } catch (e) {}
+      }
+      fbUser = null;
+      clearFbListeners();
+      updateCloudBadgeUI();
+      closeLayer('accountOverlay');
+      showAuthGate();
+      showToast('Berhasil keluar dari sesi Cloud');
+    }
+
+    const _sl = document.getElementById('splashLogoImg');
+    if (_sl) _sl.src = state.store.headerLogo || state.store.logo || DEFAULT_APP_LOGO;
+    const _gl = document.getElementById('gateLogoImg');
+    if (_gl) _gl.src = state.store.headerLogo || state.store.logo || DEFAULT_APP_LOGO;
     renderAll();
+    initFirebaseEngine();
+    setTimeout(() => { hideSplashScreen(); if (!fbReady) showAuthGate(); }, 1200);
   </script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
