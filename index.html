@@ -2030,6 +2030,14 @@
     const LEGACY_STORAGE_KEY = 'notakilat_pos_v1';
     const GEMINI_KEY_STORAGE = 'notakilat_gemini_api_key';
     const FB_CONFIG_STORAGE = 'notakilat_firebase_config';
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyC2O9IAfQXakNhctG3QcrfqQSHfJT31p38",
+      authDomain: "notakilat-pos.firebaseapp.com",
+      projectId: "notakilat-pos",
+      storageBucket: "notakilat-pos.firebasestorage.app",
+      messagingSenderId: "53792541850",
+      appId: "1:53792541850:web:7325b47bd8f31bb6e82323"
+    };
     const CURRENT_SCHEMA_VERSION = '2.0';
 
     function makeSampleSvg(bg, fg, accent, icon, label) {
@@ -2606,8 +2614,8 @@
     function getFirebaseConfig() {
       try {
         const raw = localStorage.getItem(FB_CONFIG_STORAGE);
-        return raw ? JSON.parse(raw) : null;
-      } catch (e) { return null; }
+        return raw ? JSON.parse(raw) : DEFAULT_FIREBASE_CONFIG;
+      } catch (e) { return DEFAULT_FIREBASE_CONFIG; }
     }
     function saveFirebaseConfig() {
       const txt = document.getElementById('firebaseConfigInput').value.trim();
